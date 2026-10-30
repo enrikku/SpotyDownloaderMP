@@ -1,62 +1,46 @@
 namespace SpotyDownloaderMP.Clases;
 
-public class SongResult : INotifyPropertyChanged
+public partial class SongResult : ObservableObject
 {
-    private string title = string.Empty;
-    private string artist = string.Empty;
-    private string albumName = string.Empty;
-    private string duration = string.Empty;
-    private bool isSelected = true;
-    private string status = "Pendiente";
+    // Id de Spotify, para no descargar dos veces la misma canción
+    public string SpotifyId { get; set; } = string.Empty;
 
-    // Metadatos Spotify para embeber en el MP3
+    // Metadatos Spotify para embeber en el archivo
     public string ImageUrl { get; set; } = string.Empty;
 
     public string ReleaseDate { get; set; } = string.Empty;
     public uint TrackNumber { get; set; }
 
-    public string Title
-    {
-        get => title;
-        set => SetField(ref title, value);
-    }
+    // Duración real de Spotify, para elegir el vídeo de YouTube que mejor encaja
+    public int DurationMs { get; set; }
 
-    public string Artist
-    {
-        get => artist;
-        set => SetField(ref artist, value);
-    }
+    [ObservableProperty]
+    private string title = string.Empty;
 
-    public string AlbumName
-    {
-        get => albumName;
-        set => SetField(ref albumName, value);
-    }
+    [ObservableProperty]
+    private string artist = string.Empty;
 
-    public string Duration
-    {
-        get => duration;
-        set => SetField(ref duration, value);
-    }
+    [ObservableProperty]
+    private string albumName = string.Empty;
 
-    public bool IsSelected
-    {
-        get => isSelected;
-        set => SetField(ref isSelected, value);
-    }
+    [ObservableProperty]
+    private string duration = string.Empty;
 
-    public string Status
-    {
-        get => status;
-        set => SetField(ref status, value);
-    }
+    [ObservableProperty]
+    private bool isSelected = true;
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    [ObservableProperty]
+    private string status = SongStatus.Pending;
 
-    private void SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
-    {
-        if (Equals(field, value)) return;
-        field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-    }
+    // Progreso de la descarga de esta canción (0-100)
+    [ObservableProperty]
+    private double progress;
+
+    // Se está procesando ahora mismo (muestra su barra de progreso)
+    [ObservableProperty]
+    private bool isActive;
+
+    // Detalle del último error, para mostrarlo como tooltip
+    [ObservableProperty]
+    private string? error;
 }

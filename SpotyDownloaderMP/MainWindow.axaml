@@ -3,12 +3,18 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:clases="using:SpotyDownloaderMP.Clases"
+        xmlns:vm="using:SpotyDownloaderMP.ViewModels"
         xmlns:asyncImageLoader="using:AsyncImageLoader"
         mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
         x:Class="SpotyDownloaderMP.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
         WindowState="Maximized"
         Background="#121212"
         Title="SpotyDownloaderMP">
+
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
 
     <Window.Styles>
         <!-- Botón principal estilo Spotify -->
@@ -50,6 +56,16 @@
             <Setter Property="FontSize" Value="14"/>
         </Style>
 
+        <!-- Campos del panel de ajustes -->
+        <Style Selector="TextBox.field">
+            <Setter Property="Background" Value="#242424"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CaretBrush" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+
         <!-- Selector de formato de audio -->
         <Style Selector="ComboBox.format">
             <Setter Property="Background" Value="#242424"/>
@@ -75,6 +91,12 @@
             <Setter Property="FontSize" Value="12"/>
         </Style>
 
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="6"/>
             <Setter Property="CornerRadius" Value="8"/>
@@ -90,9 +112,15 @@
             <Setter Property="ClipToBounds" Value="True"/>
             <Setter Property="Background" Value="#2a2a2a"/>
         </Style>
+
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="#181818"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
     </Window.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="24">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="24">
 
         <!-- Cabecera -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,20">
@@ -102,263 +130,357 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock x:Name="VersionText"
-                           Classes="subtle"
+                <TextBlock Classes="subtle"
                            VerticalAlignment="Center"
-                           Text="Comprobando versiones..."/>
+                           Text="{Binding VersionText}"/>
 
-                <Button x:Name="UpdateYtDlpButton"
-                        Click="UpdateYtDlpButton_OnClick"
+                <Button Command="{Binding UpdateYtDlpCommand}"
                         Classes="secondary"
                         Content="Actualizar yt-dlp"
+                        FontSize="12"
+                        Padding="10,4"/>
+
+                <Button Command="{Binding ToggleSettingsCommand}"
+                        Classes="secondary"
+                        Content="Ajustes"
                         FontSize="12"
                         Padding="10,4"/>
             </StackPanel>
         </Grid>
 
         <!-- Buscador -->
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,0,0,20">
-            <ComboBox x:Name="SearchModeComboBox"
-                      Grid.Column="0"
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="0,0,0,20">
+            <ComboBox Grid.Column="0"
                       Classes="format"
                       Width="120"
-                      SelectedIndex="0"
-                      SelectionChanged="SearchModeComboBox_OnSelectionChanged">
-                <ComboBoxItem Content="Artista" Tag="artist"/>
-                <ComboBoxItem Content="Canción" Tag="track"/>
-                <ComboBoxItem Content="Playlist" Tag="playlist"/>
+                      SelectedIndex="{Binding SearchModeIndex}"
+                      IsEnabled="{Binding IsIdle}">
+                <ComboBoxItem Content="Artista"/>
+                <ComboBoxItem Content="Canción"/>
+                <ComboBoxItem Content="Playlist"/>
             </ComboBox>
 
-            <TextBox x:Name="SearchBox"
-                     Grid.Column="1"
+            <TextBox Grid.Column="1"
                      Classes="search"
-                     Watermark="Escribe el nombre del artista..."
+                     Text="{Binding SearchQuery}"
+                     Watermark="{Binding SearchWatermark}"
                      Margin="10,0,0,0"
                      KeyDown="SearchBox_OnKeyDown"/>
 
-            <Button x:Name="SearchButton"
-                    Click="SearchButton_OnClick"
+            <Button Command="{Binding SearchCommand}"
                     Grid.Column="2"
                     Classes="primary"
                     Content="Buscar"
                     Margin="10,0,0,0"/>
 
-            <ComboBox x:Name="FormatComboBox"
-                      Grid.Column="3"
+            <!-- Mismo orden que DownloadService.SupportedAudioFormats -->
+            <ComboBox Grid.Column="3"
                       Classes="format"
                       Width="100"
-                      SelectedIndex="0"
+                      SelectedIndex="{Binding FormatIndex}"
+                      IsEnabled="{Binding IsIdle}"
                       Margin="10,0,0,0">
-                <ComboBoxItem Content="MP3" Tag="mp3"/>
-                <ComboBoxItem Content="FLAC" Tag="flac"/>
-                <ComboBoxItem Content="WAV" Tag="wav"/>
-                <ComboBoxItem Content="M4A" Tag="m4a"/>
-                <ComboBoxItem Content="OPUS" Tag="opus"/>
+                <ComboBoxItem Content="MP3"/>
+                <ComboBoxItem Content="FLAC"/>
+                <ComboBoxItem Content="WAV"/>
+                <ComboBoxItem Content="M4A"/>
+                <ComboBoxItem Content="OPUS"/>
             </ComboBox>
 
-            <Button x:Name="DownloadAllButton"
-                    Click="DownloadAllButton_OnClick"
+            <Button Command="{Binding DownloadCommand}"
                     Grid.Column="4"
                     Classes="secondary"
                     Content="Descargar"
                     Margin="10,0,0,0"/>
+
+            <Button Command="{Binding CancelCommand}"
+                    Grid.Column="5"
+                    Classes="secondary"
+                    Content="Cancelar"
+                    IsVisible="{Binding IsDownloading}"
+                    Margin="10,0,0,0"/>
         </Grid>
 
-        <!-- Resultados de la búsqueda -->
-        <Border Grid.Row="2" Background="#181818" CornerRadius="10" Padding="16">
-            <Grid RowDefinitions="Auto,Auto,*">
-                <TextBlock x:Name="ResultsTitle" Grid.Row="0" Classes="sectionTitle" Text="Álbumes"/>
+        <!-- Ajustes -->
+        <Border Grid.Row="2" Classes="panel" Margin="0,0,0,20" IsVisible="{Binding IsSettingsOpen}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                <TextBlock Grid.Row="0" Grid.ColumnSpan="4" Classes="sectionTitle" Text="Ajustes"/>
 
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
-                    <Button Content="Seleccionar todos" Classes="secondary" FontSize="12" Padding="10,4"
-                            Click="SelectAllButton_OnClick"/>
-                    <Button Content="Deseleccionar todos" Classes="secondary" FontSize="12" Padding="10,4"
-                            Click="DeselectAllButton_OnClick"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="Carpeta de descargas" Margin="0,0,16,0"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="subtle" VerticalAlignment="Center"
+                           Text="{Binding OutputDir}" TextTrimming="CharacterEllipsis"/>
+                <Button Grid.Row="1" Grid.Column="2" Classes="secondary" Content="Cambiar..." FontSize="12" Padding="10,4"
+                        Margin="10,0,0,0" IsEnabled="{Binding IsIdle}" Click="ChangeOutputDirButton_OnClick"/>
+                <Button Grid.Row="1" Grid.Column="3" Classes="secondary" Content="Por defecto" FontSize="12" Padding="10,4"
+                        Margin="10,0,0,0" IsEnabled="{Binding IsIdle}" Command="{Binding ResetOutputDirCommand}"/>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="Descargas simultáneas" Margin="0,12,16,0"/>
+                <NumericUpDown Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" Width="130" Margin="0,12,0,0"
+                               Value="{Binding ParallelDownloads}"
+                               Minimum="{Binding MinParallelDownloads}"
+                               Maximum="{Binding MaxParallelDownloads}"
+                               Increment="1" FormatString="0"
+                               IsEnabled="{Binding IsIdle}"/>
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Classes="label" Text="Spotify Client ID" Margin="0,12,16,0"/>
+                <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Classes="field" Margin="0,12,0,0"
+                         Text="{Binding ClientId}" Watermark="Vacío = usar appsettings.json"/>
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Classes="label" Text="Spotify Client Secret" Margin="0,12,16,0"/>
+                <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Classes="field" Margin="0,12,0,0"
+                         Text="{Binding ClientSecret}" PasswordChar="•" Watermark="Vacío = usar appsettings.json"/>
+
+                <StackPanel Grid.Row="5" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="12" Margin="0,14,0,0">
+                    <Button Classes="primary" Content="Guardar credenciales" Command="{Binding SaveCredentialsCommand}"/>
+                    <TextBlock Classes="subtle" VerticalAlignment="Center" TextWrapping="Wrap"
+                               Text="Se obtienen en developer.spotify.com/dashboard. Se guardan solo en este equipo."/>
                 </StackPanel>
-
-                <Grid Grid.Row="2">
-                    <!-- Modo Artista: álbumes -->
-                    <ScrollViewer x:Name="AlbumsScroll">
-                        <ListBox x:Name="AlbumsList"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 SelectionMode="Multiple">
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="clases:AlbumResult">
-                                    <Grid Width="150">
-                                        <!-- Tarjeta -->
-                                        <StackPanel>
-                                            <Border Classes="albumCover" Height="150" Width="150">
-                                                <Panel>
-                                                    <Image asyncImageLoader:ImageLoader.Source="{Binding ImageUrl}"
-                                                           Stretch="UniformToFill"
-                                                           Width="150" Height="150"/>
-
-                                                    <!-- Checkbox flotante encima de la portada -->
-                                                    <Border Background="#B3121212"
-                                                            CornerRadius="12"
-                                                            Width="26" Height="26"
-                                                            HorizontalAlignment="Right"
-                                                            VerticalAlignment="Top"
-                                                            Margin="6">
-                                                        <CheckBox IsChecked="{Binding IsSelected}"
-                                                                  HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center"
-                                                                  Margin="0"/>
-                                                    </Border>
-                                                </Panel>
-                                            </Border>
-
-                                            <TextBlock Text="{Binding Name}"
-                                                       Foreground="White"
-                                                       FontSize="13"
-                                                       FontWeight="SemiBold"
-                                                       TextWrapping="Wrap"
-                                                       MaxLines="2"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       Margin="0,8,0,0"/>
-
-                                            <TextBlock Classes="subtle" Margin="0,2,0,0">
-                                                <Run Text="{Binding AlbumType}"/>
-                                                <Run Text=" · "/>
-                                                <Run Text="{Binding ReleaseDate}"/>
-                                            </TextBlock>
-
-                                            <TextBlock Text="{Binding TotalTracks, StringFormat='{}{0} canciones'}"
-                                                       Classes="subtle"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </ScrollViewer>
-
-                    <!-- Modo Canción: resultados individuales -->
-                    <ScrollViewer x:Name="SongsScroll" IsVisible="False">
-                        <ListBox x:Name="SongsList"
-                                 Background="Transparent"
-                                 BorderThickness="0">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="clases:SongResult">
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="4,6">
-                                        <CheckBox Grid.Column="0"
-                                                  IsChecked="{Binding IsSelected}"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,10,0"/>
-
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Title}"
-                                                       Foreground="White"
-                                                       FontSize="14"
-                                                       FontWeight="SemiBold"
-                                                       TextWrapping="NoWrap"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Classes="subtle">
-                                                <Run Text="{Binding Artist}"/>
-                                                <Run Text=" · "/>
-                                                <Run Text="{Binding AlbumName}"/>
-                                            </TextBlock>
-                                        </StackPanel>
-
-                                        <TextBlock Grid.Column="2"
-                                                   Text="{Binding Duration}"
-                                                   Classes="subtle"
-                                                   VerticalAlignment="Center"
-                                                   Margin="10,0"/>
-
-                                        <TextBlock Grid.Column="3"
-                                                   Text="{Binding Status}"
-                                                   Classes="subtle"
-                                                   VerticalAlignment="Center"
-                                                   Width="90"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </ScrollViewer>
-
-                    <!-- Modo Playlist: playlists encontradas -->
-                    <ScrollViewer x:Name="PlaylistsScroll" IsVisible="False">
-                        <ListBox x:Name="PlaylistsList"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 SelectionMode="Multiple">
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="clases:PlaylistResult">
-                                    <Grid Width="150">
-                                        <StackPanel>
-                                            <Border Classes="albumCover" Height="150" Width="150">
-                                                <Panel>
-                                                    <Image asyncImageLoader:ImageLoader.Source="{Binding ImageUrl}"
-                                                           Stretch="UniformToFill"
-                                                           Width="150" Height="150"/>
-
-                                                    <Border Background="#B3121212"
-                                                            CornerRadius="12"
-                                                            Width="26" Height="26"
-                                                            HorizontalAlignment="Right"
-                                                            VerticalAlignment="Top"
-                                                            Margin="6">
-                                                        <CheckBox IsChecked="{Binding IsSelected}"
-                                                                  HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center"
-                                                                  Margin="0"/>
-                                                    </Border>
-                                                </Panel>
-                                            </Border>
-
-                                            <TextBlock Text="{Binding Name}"
-                                                       Foreground="White"
-                                                       FontSize="13"
-                                                       FontWeight="SemiBold"
-                                                       TextWrapping="Wrap"
-                                                       MaxLines="2"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       Margin="0,8,0,0"/>
-
-                                            <TextBlock Text="{Binding Owner}"
-                                                       Classes="subtle"
-                                                       Margin="0,2,0,0"/>
-
-                                            <TextBlock Text="{Binding TotalTracks, StringFormat='{}{0} canciones'}"
-                                                       Classes="subtle"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </ScrollViewer>
-                </Grid>
             </Grid>
         </Border>
 
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+
+            <!-- Resultados de la búsqueda -->
+            <Border Grid.Column="0" Classes="panel">
+                <Grid RowDefinitions="Auto,Auto,*">
+                    <TextBlock Grid.Row="0" Classes="sectionTitle" Text="{Binding ResultsTitle}"/>
+
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+                        <Button Content="Seleccionar todos" Classes="secondary" FontSize="12" Padding="10,4"
+                                Command="{Binding SelectAllCommand}"/>
+                        <Button Content="Deseleccionar todos" Classes="secondary" FontSize="12" Padding="10,4"
+                                Command="{Binding DeselectAllCommand}"/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="2">
+                        <!-- Modo Artista: álbumes -->
+                        <ScrollViewer IsVisible="{Binding IsArtistMode}">
+                            <ListBox ItemsSource="{Binding Albums}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     SelectionMode="Multiple">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="clases:AlbumResult">
+                                        <Grid Width="150">
+                                            <!-- Tarjeta -->
+                                            <StackPanel>
+                                                <Border Classes="albumCover" Height="150" Width="150">
+                                                    <Panel>
+                                                        <Image asyncImageLoader:ImageLoader.Source="{Binding ImageUrl}"
+                                                               Stretch="UniformToFill"
+                                                               Width="150" Height="150"/>
+
+                                                        <!-- Checkbox flotante encima de la portada -->
+                                                        <Border Background="#B3121212"
+                                                                CornerRadius="12"
+                                                                Width="26" Height="26"
+                                                                HorizontalAlignment="Right"
+                                                                VerticalAlignment="Top"
+                                                                Margin="6">
+                                                            <CheckBox IsChecked="{Binding IsSelected}"
+                                                                      HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center"
+                                                                      Margin="0"/>
+                                                        </Border>
+                                                    </Panel>
+                                                </Border>
+
+                                                <TextBlock Text="{Binding Name}"
+                                                           Foreground="White"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap"
+                                                           MaxLines="2"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,8,0,0"/>
+
+                                                <TextBlock Classes="subtle" Margin="0,2,0,0">
+                                                    <Run Text="{Binding AlbumType}"/>
+                                                    <Run Text=" · "/>
+                                                    <Run Text="{Binding ReleaseDate}"/>
+                                                </TextBlock>
+
+                                                <TextBlock Text="{Binding TotalTracks, StringFormat='{}{0} canciones'}"
+                                                           Classes="subtle"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </ScrollViewer>
+
+                        <!-- Modo Canción: resultados individuales -->
+                        <ScrollViewer IsVisible="{Binding IsTrackMode}">
+                            <ListBox ItemsSource="{Binding Songs}"
+                                     Background="Transparent"
+                                     BorderThickness="0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="clases:SongResult">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,6">
+                                            <CheckBox Grid.Column="0"
+                                                      IsChecked="{Binding IsSelected}"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,10,0"/>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           Foreground="White"
+                                                           FontSize="14"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Classes="subtle">
+                                                    <Run Text="{Binding Artist}"/>
+                                                    <Run Text=" · "/>
+                                                    <Run Text="{Binding AlbumName}"/>
+                                                </TextBlock>
+                                            </StackPanel>
+
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding Duration}"
+                                                       Classes="subtle"
+                                                       VerticalAlignment="Center"
+                                                       Margin="10,0"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </ScrollViewer>
+
+                        <!-- Modo Playlist: playlists encontradas -->
+                        <ScrollViewer IsVisible="{Binding IsPlaylistMode}">
+                            <ListBox ItemsSource="{Binding Playlists}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     SelectionMode="Multiple">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="clases:PlaylistResult">
+                                        <Grid Width="150">
+                                            <StackPanel>
+                                                <Border Classes="albumCover" Height="150" Width="150">
+                                                    <Panel>
+                                                        <Image asyncImageLoader:ImageLoader.Source="{Binding ImageUrl}"
+                                                               Stretch="UniformToFill"
+                                                               Width="150" Height="150"/>
+
+                                                        <Border Background="#B3121212"
+                                                                CornerRadius="12"
+                                                                Width="26" Height="26"
+                                                                HorizontalAlignment="Right"
+                                                                VerticalAlignment="Top"
+                                                                Margin="6">
+                                                            <CheckBox IsChecked="{Binding IsSelected}"
+                                                                      HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center"
+                                                                      Margin="0"/>
+                                                        </Border>
+                                                    </Panel>
+                                                </Border>
+
+                                                <TextBlock Text="{Binding Name}"
+                                                           Foreground="White"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap"
+                                                           MaxLines="2"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,8,0,0"/>
+
+                                                <TextBlock Text="{Binding Owner}"
+                                                           Classes="subtle"
+                                                           Margin="0,2,0,0"/>
+
+                                                <TextBlock Text="{Binding TotalTracks, StringFormat='{}{0} canciones'}"
+                                                           Classes="subtle"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Cola de descarga: estado y progreso de cada canción -->
+            <Border Grid.Column="1" Classes="panel" Width="400" Margin="16,0,0,0" IsVisible="{Binding HasDownloads}">
+                <Grid RowDefinitions="Auto,Auto,*">
+                    <TextBlock Grid.Row="0" Classes="sectionTitle" Text="{Binding DownloadsTitle}"/>
+
+                    <Button Grid.Row="1" Classes="secondary" FontSize="12" Padding="10,4" Margin="0,0,0,10"
+                            HorizontalAlignment="Left"
+                            Content="{Binding RetryFailedText}"
+                            Command="{Binding RetryFailedCommand}"/>
+
+                    <ListBox Grid.Row="2"
+                             ItemsSource="{Binding Downloads}"
+                             Background="Transparent"
+                             BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="clases:SongResult">
+                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto"
+                                      Background="Transparent"
+                                      ToolTip.Tip="{Binding Error}">
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Text="{Binding Title}"
+                                                   Foreground="White"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Classes="subtle" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Artist}"/>
+                                            <Run Text=" · "/>
+                                            <Run Text="{Binding AlbumName}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="1"
+                                               Text="{Binding Status}"
+                                               Classes="subtle"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,0,0"/>
+
+                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2"
+                                                 Height="3" MinHeight="3" Margin="0,6,0,0"
+                                                 Background="#242424" Foreground="#1DB954"
+                                                 Minimum="0" Maximum="100"
+                                                 Value="{Binding Progress}"
+                                                 IsVisible="{Binding IsActive}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+
         <!-- Barra de estado / progreso -->
-        <Grid Grid.Row="3" RowDefinitions="Auto,Auto" Margin="0,16,0,0">
-            <ProgressBar x:Name="DownloadProgress"
-                         Grid.Row="0"
+        <Grid Grid.Row="4" RowDefinitions="Auto,Auto" Margin="0,16,0,0">
+            <ProgressBar Grid.Row="0"
                          Height="6"
                          CornerRadius="3"
                          Background="#242424"
                          Foreground="#1DB954"
-                         Minimum="0" Maximum="100" Value="0"/>
+                         Minimum="0" Maximum="100"
+                         Value="{Binding OverallProgress}"/>
 
-            <TextBlock x:Name="StatusText"
-                       Grid.Row="1"
+            <TextBlock Grid.Row="1"
                        Classes="subtle"
                        Margin="0,8,0,0"
-                       Text="Listo para buscar."/>
+                       TextWrapping="Wrap"
+                       Text="{Binding StatusText}"/>
         </Grid>
     </Grid>
 </Window>

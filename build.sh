@@ -3,43 +3,43 @@ set -e
 
 PROJECT="SpotyDownloaderMP/SpotyDownloaderMP.csproj"
 OUTPUT="dist"
+RIDS=(win-x64 linux-x64 linux-arm64 osx-x64 osx-arm64)
+
+# En CI se pasa VERSION (sacada del tag) para no depender del <Version> del csproj
+VERSION_ARGS=()
+if [ -n "$VERSION" ]; then
+  VERSION_ARGS=(-p:Version="$VERSION")
+fi
 
 echo "==> Limpiando dist anterior..."
 rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT"
 
-echo ""
-echo "==> Compilando para Linux (x64)..."
-dotnet publish "$PROJECT" \
-  -c Release \
-  -r linux-x64 \
-  --self-contained true \
-  -p:PublishSingleFile=true \
-  -p:DebugType=None \
-  -p:DebugSymbols=false \
-  -o "$OUTPUT/linux"
+for RID in "${RIDS[@]}"; do
+  # win-x64 -> windows-x64, osx-arm64 -> macos-arm64
+  NAME="${RID/win-/windows-}"
+  NAME="${NAME/osx-/macos-}"
 
-echo ""
-echo "==> Compilando para Windows (x64)..."
-dotnet publish "$PROJECT" \
-  -c Release \
-  -r win-x64 \
-  --self-contained true \
-  -p:PublishSingleFile=true \
-  -p:DebugType=None \
-  -p:DebugSymbols=false \
-  -o "$OUTPUT/windows"
+  echo ""
+  echo "==> Compilando para $NAME..."
+  dotnet publish "$PROJECT" \
+    -c Release \
+    -r "$RID" \
+    --self-contained true \
+    -p:PublishSingleFile=true \
+    -p:DebugType=None \
+    -p:DebugSymbols=false \
+    "${VERSION_ARGS[@]}" \
+    -o "$OUTPUT/$RID"
 
-echo ""
-echo "==> Empaquetando..."
-cd "$OUTPUT"
-tar -czf "SpotyDownloaderMP-linux-x64.tar.gz" -C linux .
-zip -qr "SpotyDownloaderMP-windows-x64.zip" windows/
-cd ..
+  echo "==> Empaquetando $NAME..."
+  if [[ "$RID" == win-* ]]; then
+    (cd "$OUTPUT/$RID" && zip -qr "../SpotyDownloaderMP-$NAME.zip" .)
+  else
+    tar -czf "$OUTPUT/SpotyDownloaderMP-$NAME.tar.gz" -C "$OUTPUT/$RID" .
+  fi
+done
 
 echo ""
 echo "Build completado:"
-echo "  Linux:   $OUTPUT/SpotyDownloaderMP-linux-x64.tar.gz"
-echo "  Windows: $OUTPUT/SpotyDownloaderMP-windows-x64.zip"
-echo ""
 du -sh "$OUTPUT"/*.tar.gz "$OUTPUT"/*.zip

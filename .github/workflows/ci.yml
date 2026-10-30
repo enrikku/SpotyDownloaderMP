@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          # SDK 10 para compilar y runtime 8 para ejecutar los tests (net8.0)
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Tests
+        run: dotnet test SpotyDownloaderMP.Tests/SpotyDownloaderMP.Tests.csproj -c Release
+
+  # Al subir un tag vX.Y.Z se compilan todos los paquetes y se publica el release en GitHub
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: VERSION="${GITHUB_REF_NAME#v}" bash build.sh
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.tar.gz
+          generate_release_notes: true

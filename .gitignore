@@ -11,3 +11,6 @@ SpotyDownloader.slnx
 # Credenciales locales de Spotify (usar appsettings.example.json como plantilla)
 appsettings.json
 !appsettings.example.json
+
+# Ajustes personales de Rider/ReSharper
+*.DotSettings.user

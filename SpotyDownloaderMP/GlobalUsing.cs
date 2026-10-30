@@ -1,6 +1,7 @@
 ﻿global using Microsoft.Extensions.Configuration;
 global using SpotyDownloaderMP.Clases;
 global using SpotyDownloaderMP.Services;
+global using SpotyDownloaderMP.ViewModels;
 global using System.Diagnostics;
 global using System.IO;
 global using System.Net.Http;
@@ -17,6 +18,9 @@ global using Avalonia.Controls;
 global using Avalonia.Input;
 global using Avalonia.Interactivity;
 global using SpotifyAPI.Web;
+
+global using CommunityToolkit.Mvvm.ComponentModel;
+global using CommunityToolkit.Mvvm.Input;
 
 global using System.ComponentModel;
 global using System.Reflection;
