@@ -12,6 +12,9 @@ public class UserSettings
     public string AudioFormat { get; set; } = "mp3";
     public int ParallelDownloads { get; set; } = 3;
 
+    // Texto del modo "Lista de artistas" (un artista por línea)
+    public string? ArtistList { get; set; }
+
     // Credenciales de Spotify introducidas desde la app; tienen prioridad sobre appsettings.json
     public string? ClientId { get; set; }
     public string? ClientSecret { get; set; }

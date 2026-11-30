@@ -152,18 +152,20 @@
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="0,0,0,20">
             <ComboBox Grid.Column="0"
                       Classes="format"
-                      Width="120"
+                      Width="170"
                       SelectedIndex="{Binding SearchModeIndex}"
                       IsEnabled="{Binding IsIdle}">
                 <ComboBoxItem Content="Artista"/>
                 <ComboBoxItem Content="Canción"/>
                 <ComboBoxItem Content="Playlist"/>
+                <ComboBoxItem Content="Lista de artistas"/>
             </ComboBox>
 
             <TextBox Grid.Column="1"
                      Classes="search"
                      Text="{Binding SearchQuery}"
                      Watermark="{Binding SearchWatermark}"
+                     IsVisible="{Binding IsSearchMode}"
                      Margin="10,0,0,0"
                      KeyDown="SearchBox_OnKeyDown"/>
 
@@ -171,6 +173,7 @@
                     Grid.Column="2"
                     Classes="primary"
                     Content="Buscar"
+                    IsVisible="{Binding IsSearchMode}"
                     Margin="10,0,0,0"/>
 
             <!-- Mismo orden que DownloadService.SupportedAudioFormats -->
@@ -245,7 +248,8 @@
                 <Grid RowDefinitions="Auto,Auto,*">
                     <TextBlock Grid.Row="0" Classes="sectionTitle" Text="{Binding ResultsTitle}"/>
 
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10"
+                                IsVisible="{Binding IsSearchMode}">
                         <Button Content="Seleccionar todos" Classes="secondary" FontSize="12" Padding="10,4"
                                 Command="{Binding SelectAllCommand}"/>
                         <Button Content="Deseleccionar todos" Classes="secondary" FontSize="12" Padding="10,4"
@@ -253,6 +257,26 @@
                     </StackPanel>
 
                     <Grid Grid.Row="2">
+                        <!-- Modo Lista de artistas: se descarga la discografía de cada uno, en orden -->
+                        <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsArtistListMode}">
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,10">
+                                <Button Classes="secondary" Content="Cargar archivo .txt..." FontSize="12" Padding="10,4"
+                                        IsEnabled="{Binding IsIdle}" Click="LoadArtistListButton_OnClick"/>
+                                <TextBlock Classes="subtle" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           Text="Un artista por línea. Pulsa Descargar y se bajará la discografía de cada uno, uno detrás de otro. Las líneas que empiezan por # se ignoran."/>
+                            </StackPanel>
+
+                            <TextBox Grid.Row="1"
+                                     Classes="field"
+                                     Text="{Binding ArtistListText}"
+                                     AcceptsReturn="True"
+                                     TextWrapping="NoWrap"
+                                     VerticalContentAlignment="Top"
+                                     IsReadOnly="{Binding IsDownloading}"
+                                     FontSize="14"
+                                     Watermark="Kase O&#10;Nach&#10;Violadores del Verso"/>
+                        </Grid>
+
                         <!-- Modo Artista: álbumes -->
                         <ScrollViewer IsVisible="{Binding IsArtistMode}">
                             <ListBox ItemsSource="{Binding Albums}"

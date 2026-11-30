@@ -25,6 +25,31 @@ public partial class MainWindow : Window
             viewModel.SearchCommand.Execute(null);
     }
 
+    private async void LoadArtistListButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Elige un archivo con un artista por línea",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("Texto") { Patterns = ["*.txt"] }, FilePickerFileTypes.All]
+        });
+
+        var file = files.FirstOrDefault();
+        if (file is null)
+            return;
+
+        try
+        {
+            await using var stream = await file.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            viewModel.ArtistListText = (await reader.ReadToEndAsync()).Replace("\r\n", "\n");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            viewModel.StatusText = $"No se pudo leer el archivo: {ex.Message}";
+        }
+    }
+
     // El selector de carpetas necesita la ventana, por eso vive aquí y no en el ViewModel
     private async void ChangeOutputDirButton_OnClick(object? sender, RoutedEventArgs e)
     {

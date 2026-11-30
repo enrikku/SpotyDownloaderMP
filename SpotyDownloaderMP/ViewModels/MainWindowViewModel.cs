@@ -4,7 +4,8 @@ public enum SearchMode
 {
     Artist,
     Track,
-    Playlist
+    Playlist,
+    ArtistList
 }
 
 public partial class MainWindowViewModel : ObservableObject
@@ -28,6 +29,7 @@ public partial class MainWindowViewModel : ObservableObject
         parallelDownloads = settings.ParallelDownloads;
         clientId = settings.ClientId ?? string.Empty;
         clientSecret = settings.ClientSecret ?? string.Empty;
+        artistListText = settings.ArtistList ?? string.Empty;
 
         Downloads.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDownloads));
     }
@@ -73,7 +75,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Mode), nameof(IsArtistMode), nameof(IsTrackMode), nameof(IsPlaylistMode),
-        nameof(SearchWatermark), nameof(ResultsTitle))]
+        nameof(IsArtistListMode), nameof(IsSearchMode), nameof(SearchWatermark), nameof(ResultsTitle))]
     private int searchModeIndex;
 
     [ObservableProperty]
@@ -83,6 +85,20 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsArtistMode => Mode == SearchMode.Artist;
     public bool IsTrackMode => Mode == SearchMode.Track;
     public bool IsPlaylistMode => Mode == SearchMode.Playlist;
+    public bool IsArtistListMode => Mode == SearchMode.ArtistList;
+
+    // En el modo lista no se busca: se descarga directamente lo que haya en la lista
+    public bool IsSearchMode => !IsArtistListMode;
+
+    // Un artista por línea; se recuerda entre sesiones
+    [ObservableProperty]
+    private string artistListText;
+
+    partial void OnArtistListTextChanged(string value)
+    {
+        settings.ArtistList = value;
+        SaveSettings();
+    }
 
     public string SearchWatermark => Mode switch
     {
@@ -95,6 +111,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         SearchMode.Track => "Canciones",
         SearchMode.Playlist => "Playlists",
+        SearchMode.ArtistList => "Lista de artistas",
         _ => "Álbumes"
     };
 
@@ -237,6 +254,9 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task SearchAsync()
     {
+        if (IsArtistListMode)
+            return;
+
         var query = SearchQuery?.Trim();
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -303,18 +323,32 @@ public partial class MainWindowViewModel : ObservableObject
     {
         StatusText = "Buscando álbumes...";
 
-        // Buscar el artista
-        var searchResult = await spotify.Search.Item(
-            new SearchRequest(SearchRequest.Types.Artist, query));
-        var artist = searchResult.Artists.Items?.FirstOrDefault();
-
-        if (artist == null)
+        var discografia = await GetDiscographyAsync(spotify, query);
+        if (discografia is null)
         {
             StatusText = "No se encontró ningún artista con ese nombre.";
             return;
         }
 
-        // Traer todos los álbumes del artista (incluye singles, se puede filtrar con IncludeGroupsParam)
+        foreach (var album in discografia.Albums)
+            Albums.Add(album);
+
+        var omitidos = discografia.Collaborations > 0
+            ? $" (se han omitido {discografia.Collaborations} lanzamientos de otros artistas en los que solo colabora)"
+            : string.Empty;
+        StatusText = $"{Albums.Count} álbumes encontrados{omitidos}. Selecciona los que quieras descargar.";
+    }
+
+    private sealed record ArtistDiscography(FullArtist Artist, List<AlbumResult> Albums, int Collaborations);
+
+    // Busca el artista y devuelve sus álbumes y singles propios; null si no existe
+    private static async Task<ArtistDiscography?> GetDiscographyAsync(SpotifyClient spotify, string query, CancellationToken ct = default)
+    {
+        var searchResult = await spotify.Search.Item(new SearchRequest(SearchRequest.Types.Artist, query), ct);
+        var artist = searchResult.Artists.Items?.FirstOrDefault();
+        if (artist is null)
+            return null;
+
         var albumsRequest = new ArtistsAlbumsRequest
         {
             IncludeGroupsParam = ArtistsAlbumsRequest.IncludeGroups.Album
@@ -322,26 +356,33 @@ public partial class MainWindowViewModel : ObservableObject
             Limit = 50
         };
 
-        var albumsResponse = await spotify.Artists.GetAlbums(artist.Id, albumsRequest);
-
-        if (albumsResponse?.Items == null)
-        {
-            StatusText = "Error al obtener albums";
-            return;
-        }
+        var albumsResponse = await spotify.Artists.GetAlbums(artist.Id, albumsRequest, ct);
+        if (albumsResponse?.Items is null)
+            throw new InvalidOperationException($"no se pudieron obtener los álbumes de {artist.Name}");
 
         // La primera página no trae todo si el artista tiene muchos álbumes y singles
-        var albums = await spotify.PaginateAll(albumsResponse);
+        var albums = await spotify.PaginateAll(albumsResponse, cancellationToken: ct);
 
         // Evitar duplicados (Spotify repite álbumes por cada mercado/edición)
         var vistos = new HashSet<string>();
+        var resultado = new List<AlbumResult>();
+        var colaboraciones = 0;
 
         foreach (var album in albums)
         {
+            // Spotify incluye en los singles/álbumes del artista los lanzamientos de otros
+            // en los que solo colabora (p. ej. un single de Albert Pla con Kase O).
+            // Solo nos quedamos con los que tienen al artista buscado como artista principal.
+            if (album.Artists?.FirstOrDefault()?.Id != artist.Id)
+            {
+                colaboraciones++;
+                continue;
+            }
+
             if (!vistos.Add(album.Name))
                 continue;
 
-            Albums.Add(new AlbumResult
+            resultado.Add(new AlbumResult
             {
                 Id = album.Id,
                 Name = album.Name,
@@ -352,7 +393,7 @@ public partial class MainWindowViewModel : ObservableObject
             });
         }
 
-        StatusText = $"{Albums.Count} álbumes encontrados. Selecciona los que quieras descargar.";
+        return new ArtistDiscography(artist, resultado, colaboraciones);
     }
 
     private async Task SearchTracksAsync(SpotifyClient spotify, string query)
@@ -472,6 +513,12 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanStartDownload))]
     private async Task DownloadAsync()
     {
+        if (IsArtistListMode)
+        {
+            await DownloadArtistListAsync();
+            return;
+        }
+
         var haySeleccion = Mode switch
         {
             SearchMode.Track => Songs.Any(s => s.IsSelected),
@@ -502,7 +549,7 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 SearchMode.Track => Songs.Where(s => s.IsSelected).ToList(),
                 SearchMode.Playlist => await CollectSongsFromPlaylistsAsync(spotify, avisos, ct),
-                _ => await CollectSongsFromAlbumsAsync(spotify, avisos, ct)
+                _ => await CollectSongsFromAlbumsAsync(spotify, Albums.Where(a => a.IsSelected).ToList(), avisos, ct)
             };
 
             // La misma canción puede estar en varias playlists seleccionadas
@@ -517,6 +564,118 @@ public partial class MainWindowViewModel : ObservableObject
 
             return unicas;
         }, avisos);
+    }
+
+    // Un artista por línea; se ignoran las líneas vacías, las que empiezan por # y los repetidos
+    internal static List<string> ParseArtistList(string? text) =>
+        (text ?? string.Empty)
+            .Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.StartsWith('#'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    // Descarga la discografía completa de cada artista de la lista, uno detrás de otro
+    private async Task DownloadArtistListAsync()
+    {
+        var artistas = ParseArtistList(ArtistListText);
+        if (artistas.Count == 0)
+        {
+            StatusText = "La lista está vacía: escribe un artista por línea o carga un archivo .txt.";
+            return;
+        }
+
+        using var cts = new CancellationTokenSource();
+        downloadCts = cts;
+        var ct = cts.Token;
+
+        IsDownloading = true;
+        IsCancelling = false;
+        OverallProgress = 0;
+        Downloads.Clear();
+
+        var avisos = new List<string>();
+        var procesados = 0;
+
+        try
+        {
+            StatusText = "Comprobando yt-dlp y ffmpeg...";
+            await Task.Run(() =>
+            {
+                DownloadService.VerifyYtDlp();
+                DownloadService.VerifyFfmpeg();
+            }, ct);
+
+            var spotify = SpotifyClientFactory.GetClient(settings);
+
+            for (var i = 0; i < artistas.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                var nombre = artistas[i];
+                var prefijo = $"Artista {i + 1}/{artistas.Count} ({nombre})";
+                StatusText = $"{prefijo}: buscando su discografía...";
+
+                ArtistDiscography? discografia;
+                try
+                {
+                    discografia = await GetDiscographyAsync(spotify, nombre, ct);
+                }
+                catch (Exception ex) when (ex is APIException or InvalidOperationException)
+                {
+                    avisos.Add($"\"{nombre}\": {ex.Message}");
+                    continue;
+                }
+
+                if (discografia is null)
+                {
+                    avisos.Add($"no se encontró \"{nombre}\"");
+                    continue;
+                }
+
+                // Spotify devuelve el artista más parecido; si el nombre no coincide se avisa por si es otro
+                if (!string.Equals(discografia.Artist.Name, nombre, StringComparison.OrdinalIgnoreCase))
+                    avisos.Add($"\"{nombre}\" se descargó como \"{discografia.Artist.Name}\"");
+
+                var canciones = Deduplicate(
+                    await CollectSongsFromAlbumsAsync(spotify, discografia.Albums, avisos, ct));
+                if (canciones.Count == 0)
+                {
+                    avisos.Add($"\"{discografia.Artist.Name}\" no tiene canciones propias");
+                    continue;
+                }
+
+                foreach (var cancion in canciones)
+                    Downloads.Add(cancion);
+
+                StatusText = $"{prefijo}: descargando {canciones.Count} canciones ({settings.ParallelDownloads} a la vez)...";
+                await DownloadBatchAsync(canciones, ct);
+                ct.ThrowIfCancellationRequested();
+
+                procesados++;
+            }
+
+            StatusText = WithWarnings($"Lista terminada ({procesados}/{artistas.Count} artistas). " +
+                                      Summary(Downloads.ToList(), cancelled: false), avisos);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = Downloads.Count == 0
+                ? "Descarga cancelada."
+                : $"Lista cancelada ({procesados}/{artistas.Count} artistas completos). " +
+                  Summary(Downloads.ToList(), cancelled: true);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            downloadCts = null;
+            IsDownloading = false;
+            IsCancelling = false;
+            RetryableCount = Downloads.Count(s => SongStatus.IsRetryable(s.Status));
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanRetryFailed))]
@@ -704,9 +863,9 @@ public partial class MainWindowViewModel : ObservableObject
             .ToList();
     }
 
-    private async Task<List<SongResult>> CollectSongsFromAlbumsAsync(SpotifyClient spotify, List<string> avisos, CancellationToken ct)
+    private async Task<List<SongResult>> CollectSongsFromAlbumsAsync(
+        SpotifyClient spotify, IReadOnlyList<AlbumResult> seleccionados, List<string> avisos, CancellationToken ct)
     {
-        var seleccionados = Albums.Where(a => a.IsSelected).ToList();
         var canciones = new List<SongResult>();
 
         for (int i = 0; i < seleccionados.Count; i++)
