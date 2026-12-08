@@ -102,9 +102,9 @@ class SearchViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AppError) {
-                SearchContent.Error(e.message.orEmpty(), e.fixableInSettings)
+                SearchContent.Error(e.message.orEmpty(), e.fixableInSettings, isTransient = e is AppError.Network || e is AppError.RateLimited)
             } catch (e: Exception) {
-                SearchContent.Error("Error inesperado: ${e.message}", fixableInSettings = false)
+                SearchContent.Error("Error inesperado: ${e.message}", fixableInSettings = false, isTransient = true)
             }
             _state.update { it.copy(content = content) }
         }

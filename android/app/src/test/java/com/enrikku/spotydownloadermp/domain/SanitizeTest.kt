@@ -1,6 +1,7 @@
 package com.enrikku.spotydownloadermp.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SanitizeTest {
@@ -35,4 +36,23 @@ class SanitizeTest {
             "COM10" to "COM10",
         ),
     )
+
+    @Test
+    fun veryLongNamesAreCutToFitTheFileSystem() {
+        val title = "The Long One - Comprising of ‘You Never Give Me Your Money’, ’Sun King’/’Mean Mr Mustard’, " +
+            "‘Her Majesty’, ‘Polythene Pam’/’She Came In Through The Bathroom Window’, ’Golden Slumbers’/ " +
+            "’Carry That Weight’, ’The End’"
+        val name = FileNames.sanitize(title)
+        assertTrue(name.toByteArray(Charsets.UTF_8).size <= FileNames.MAX_NAME_BYTES)
+        assertTrue(name.startsWith("The Long One - Comprising of ‘You Never Give Me Your Money’"))
+        // Los nombres normales no cambian
+        assertEquals("Her Majesty - Remastered 2009", FileNames.sanitize("Her Majesty - Remastered 2009"))
+    }
+
+    @Test
+    fun cuttingNeverSplitsACharacter() {
+        val name = FileNames.sanitize("ñ".repeat(150) + "🎵".repeat(10))
+        assertEquals(FileNames.MAX_NAME_BYTES, name.toByteArray(Charsets.UTF_8).size)
+        assertTrue(name.all { it == 'ñ' })
+    }
 }

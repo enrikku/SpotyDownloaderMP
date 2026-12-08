@@ -45,7 +45,12 @@ sealed interface SearchContent {
     /** La búsqueda fue bien pero no hay nada que mostrar. */
     data class Empty(val message: String) : SearchContent
 
-    data class Error(val message: String, val fixableInSettings: Boolean) : SearchContent
+    data class Error(
+        val message: String,
+        val fixableInSettings: Boolean,
+        /** Sin conexión o Spotify limitando: reintentar tiene sentido. */
+        val isTransient: Boolean = false,
+    ) : SearchContent
 }
 
 data class SearchUiState(

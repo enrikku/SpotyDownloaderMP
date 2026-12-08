@@ -66,7 +66,8 @@ class DownloadEngine(
 
             progress.onProgress(SongStatus.Downloading, 5f)
             workDir.mkdirs()
-            val outputBase = File(workDir, FileNames.sanitize(track.title)).path
+            // Nombre fijo y corto: el definitivo lo pone el almacén al guardar
+            val outputBase = File(workDir, "audio").path
             val result = ytDlp.run(YtDlpArgs.download(videoId, format, outputBase, track)) { line ->
                 val percent = VideoSelection.parseDownloadPercent(line)
                 when {

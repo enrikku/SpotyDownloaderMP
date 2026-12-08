@@ -176,11 +176,19 @@ fun SearchContent(
                 SearchContent.Loading -> Unit
                 is SearchContent.Empty -> MessageState(icon = R.drawable.ic_search, title = content.message)
                 is SearchContent.Error -> MessageState(
-                    icon = if (content.fixableInSettings) R.drawable.ic_key else R.drawable.ic_wifi_off,
+                    icon = when {
+                        content.fixableInSettings -> R.drawable.ic_key
+                        content.isTransient -> R.drawable.ic_wifi_off
+                        else -> R.drawable.ic_error_filled
+                    },
                     title = "No se pudo buscar",
                     body = content.message,
                     isError = true,
-                    primaryAction = if (content.fixableInSettings) "Ir a Ajustes" to onOpenSettings else "Reintentar" to onSearch,
+                    primaryAction = when {
+                        content.fixableInSettings -> "Ir a Ajustes" to onOpenSettings
+                        content.isTransient -> "Reintentar" to onSearch
+                        else -> null
+                    },
                     secondaryAction = if (content.fixableInSettings) "Reintentar" to onSearch else null,
                 )
                 is SearchContent.Results -> ResultsList(state, onToggleItem)

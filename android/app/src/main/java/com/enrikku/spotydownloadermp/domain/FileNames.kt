@@ -13,12 +13,21 @@ object FileNames {
 
     const val LOG_FILE_NAME = "download.log"
 
+    /**
+     * Android (ext4, FAT, exFAT) admite nombres de hasta 255 bytes en UTF-8; se deja margen para la extensión.
+     * Solo afecta a títulos larguísimos, como los popurrís con todas las canciones en el nombre.
+     */
+    const val MAX_NAME_BYTES = 200
+
     /** Sustituye los caracteres no válidos por '_' y evita nombres vacíos o reservados. */
     fun sanitize(name: String): String {
-        val sanitized = name
-            .map { c -> if (c.code < 32 || c in InvalidChars) '_' else c }
-            .joinToString("")
-            .trim()
+        val sanitized = truncateUtf8(
+            name
+                .map { c -> if (c.code < 32 || c in InvalidChars) '_' else c }
+                .joinToString("")
+                .trim(),
+            MAX_NAME_BYTES,
+        )
             // Windows elimina los puntos y espacios finales, y la ruta dejaría de coincidir con la esperada
             .trimEnd('.', ' ')
 
@@ -34,4 +43,21 @@ object FileNames {
     fun albumFolder(track: Track): String = sanitize(track.albumName)
 
     fun fileName(track: Track, format: AudioFormat): String = "${sanitize(track.title)}.${format.extension}"
+
+    /** Corta [text] para que ocupe como mucho [maxBytes] en UTF-8, sin partir ningún carácter. */
+    private fun truncateUtf8(text: String, maxBytes: Int): String {
+        if (text.toByteArray(Charsets.UTF_8).size <= maxBytes) return text
+        val out = StringBuilder()
+        var bytes = 0
+        var i = 0
+        while (i < text.length) {
+            val codePoint = text.codePointAt(i)
+            val size = String(Character.toChars(codePoint)).toByteArray(Charsets.UTF_8).size
+            if (bytes + size > maxBytes) break
+            out.appendCodePoint(codePoint)
+            bytes += size
+            i += Character.charCount(codePoint)
+        }
+        return out.toString().trimEnd()
+    }
 }
