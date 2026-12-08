@@ -28,6 +28,12 @@ interface YtDlp {
 
     /** Actualiza yt-dlp y devuelve un texto para el usuario. */
     suspend fun update(): String
+
+    /**
+     * Actualiza yt-dlp si hace tiempo que no se comprueba. La versión que trae la librería envejece rápido y YouTube
+     * responde 403 a las antiguas, así que la cola lo llama antes de empezar. Sin red no hace nada.
+     */
+    suspend fun updateIfStale() {}
 }
 
 /** yt-dlp, Python y ffmpeg empaquetados por youtubedl-android. */
@@ -36,6 +42,8 @@ class YoutubeDlAndroid @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : YtDlp {
     private val initMutex = Mutex()
+    private val updateMutex = Mutex()
+    private val prefs by lazy { context.getSharedPreferences("ytdlp", Context.MODE_PRIVATE) }
     @Volatile private var initialized = false
 
     /** La primera vez descomprime Python y ffmpeg: tarda unos segundos. */
@@ -88,7 +96,17 @@ class YoutubeDlAndroid @Inject constructor(
         run(listOf("--version")).takeIf { it.exitCode == 0 }?.stdout?.lineSequence()?.firstOrNull()?.trim()
     }.getOrNull()
 
-    override suspend fun update(): String {
+    override suspend fun update(): String = updateMutex.withLock { doUpdate() }
+
+    override suspend fun updateIfStale() {
+        updateMutex.withLock {
+            val last = prefs.getLong(KEY_LAST_UPDATE, 0L)
+            if (System.currentTimeMillis() - last < UPDATE_INTERVAL_MS) return
+            runCatching { doUpdate() }
+        }
+    }
+
+    private suspend fun doUpdate(): String {
         ensureInitialized()
         val status = withContext(Dispatchers.IO) {
             try {
@@ -97,9 +115,15 @@ class YoutubeDlAndroid @Inject constructor(
                 throw IllegalStateException("No se pudo actualizar yt-dlp: ${e.message}", e)
             }
         }
+        prefs.edit().putLong(KEY_LAST_UPDATE, System.currentTimeMillis()).apply()
         return when (status) {
             YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp ya estaba actualizado."
             else -> "yt-dlp actualizado."
         }
+    }
+
+    private companion object {
+        const val KEY_LAST_UPDATE = "last_update_check"
+        const val UPDATE_INTERVAL_MS = 24L * 60 * 60 * 1000
     }
 }

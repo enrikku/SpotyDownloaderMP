@@ -19,6 +19,14 @@ enum class DownloadOutcome { Downloaded, AlreadyExisted }
 /** Fallo de una canción con un mensaje para el usuario; la cola sigue con las demás. */
 class DownloadFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/** Quita los avisos de yt-dlp (versión antigua, formatos omitidos...) y deja los errores; si solo hay avisos, los deja. */
+internal fun withoutWarnings(stderr: String): String {
+    val lines = stderr.lines().map { it.trim() }.filter { it.isNotBlank() }
+    val errors = lines.filterNot { it.startsWith("WARNING:") || it.startsWith("It is strongly recommended") ||
+        it.startsWith("Run \"yt-dlp") || it.startsWith("To suppress this warning") }
+    return (errors.ifEmpty { lines }).joinToString("\n")
+}
+
 /**
  * Descarga una canción: busca el vídeo en YouTube, lo convierte con yt-dlp + ffmpeg en una carpeta
  * temporal, lo etiqueta y lo copia a su sitio. Es la traducción de DownloadService.DownloadAsync.
@@ -67,9 +75,10 @@ class DownloadEngine(
                 }
             }
             if (result.exitCode != 0) {
+                val errors = withoutWarnings(result.stderr)
                 throw DownloadFailure(
-                    if (result.stderr.isEmpty()) "yt-dlp terminó con código ${result.exitCode}."
-                    else "yt-dlp (código ${result.exitCode}): ${result.stderr}",
+                    if (errors.isEmpty()) "yt-dlp terminó con código ${result.exitCode}."
+                    else "yt-dlp (código ${result.exitCode}): $errors",
                 )
             }
 

@@ -9,6 +9,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.enrikku.spotydownloadermp.data.download.DownloadEngine
+import com.enrikku.spotydownloadermp.data.download.YtDlp
 import com.enrikku.spotydownloadermp.data.download.DownloadOutcome
 import com.enrikku.spotydownloadermp.data.settings.SettingsRepository
 import com.enrikku.spotydownloadermp.data.spotify.SpotifyRepository
@@ -48,6 +49,7 @@ class DownloadWorker @AssistedInject constructor(
     private val stores: MusicStoreFactory,
     private val engine: DownloadEngine,
     private val notifications: DownloadNotifications,
+    private val ytDlp: YtDlp,
 ) : CoroutineWorker(context, params) {
 
     private val cancelIntent get() = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
@@ -112,6 +114,9 @@ class DownloadWorker @AssistedInject constructor(
             failEverything(e.message ?: "Carpeta de descargas no disponible")
             return
         }
+        queue.setPhase("Comprobando actualizaciones de yt-dlp…")
+        ytDlp.updateIfStale()
+        queue.setPhase(null)
         val semaphore = Semaphore(current.parallelDownloads)
 
         while (true) {
