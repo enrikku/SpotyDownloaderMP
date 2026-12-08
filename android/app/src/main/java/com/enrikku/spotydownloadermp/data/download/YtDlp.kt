@@ -55,8 +55,9 @@ class YoutubeDlAndroid @Inject constructor(
                 try {
                     YoutubeDL.getInstance().init(context)
                     FFmpeg.getInstance().init(context)
-                } catch (e: YoutubeDLException) {
-                    throw IllegalStateException("No se pudo preparar yt-dlp: ${e.message}", e)
+                } catch (e: Throwable) {
+                    // También errores (no solo excepciones): si falla al descomprimir no debe tumbar la cola
+                    throw IllegalStateException("No se pudo preparar yt-dlp: ${e.message ?: e.javaClass.simpleName}", e)
                 }
             }
             initialized = true

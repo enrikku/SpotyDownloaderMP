@@ -91,6 +91,13 @@ class DownloadWorker @AssistedInject constructor(
         } catch (e: CancellationException) {
             cancelled = true
             throw e
+        } catch (e: Throwable) {
+            // Un fallo inesperado no debe dejar canciones colgadas en "Buscando": se marcan como fallidas
+            withContext(NonCancellable) {
+                val reason = "Error inesperado: ${e.message ?: e.javaClass.simpleName}"
+                queue.addNotice(reason)
+                queue.items.value.filter { !it.status.isFinal }.forEach { queue.finish(it.id, SongStatus.Failed, reason) }
+            }
         } finally {
             withContext(NonCancellable) {
                 if (cancelled || isStopped) {
@@ -173,7 +180,8 @@ class DownloadWorker @AssistedInject constructor(
             queue.finish(id, if (outcome == DownloadOutcome.AlreadyExisted) SongStatus.AlreadyExisted else SongStatus.Completed)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Cualquier fallo de una canción la marca como fallida; la cola sigue con las demás
             queue.finish(id, SongStatus.Failed, e.message ?: e.javaClass.simpleName)
         }
     }
