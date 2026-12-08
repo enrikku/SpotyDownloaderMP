@@ -1,13 +1,19 @@
 package com.enrikku.spotydownloadermp.domain.model
 
+import kotlinx.serialization.Serializable
+
 /** Una canción de Spotify con los metadatos que se escriben en el archivo. */
+@Serializable
 data class Track(
     val spotifyId: String = "",
     val title: String,
     /** En orden: el primero es el artista principal (carpeta y artista del álbum). */
     val artists: List<String>,
     val albumName: String = "",
+    /** Carátula grande, la que se incrusta en el archivo. */
     val imageUrl: String = "",
+    /** Carátula pequeña para las listas; vacía = usar imageUrl. */
+    val thumbnailUrl: String = "",
     /** "2021", "2021-05" o "2021-05-14", según la precisión que dé Spotify. */
     val releaseDate: String = "",
     val trackNumber: Int = 0,
@@ -20,6 +26,7 @@ data class Track(
     val durationText: String get() = formatDuration(durationMs)
 }
 
+@Serializable
 data class Album(
     val id: String,
     val name: String,
@@ -28,14 +35,17 @@ data class Album(
     val albumType: String,
     val totalTracks: Int,
     val imageUrl: String,
+    val thumbnailUrl: String = "",
 )
 
+@Serializable
 data class Playlist(
     val id: String,
     val name: String,
     val owner: String,
     val totalTracks: Int,
     val imageUrl: String,
+    val thumbnailUrl: String = "",
 )
 
 enum class AudioFormat(val extension: String, val label: String, val mimeType: String) {
