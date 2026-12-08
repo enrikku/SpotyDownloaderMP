@@ -13,6 +13,15 @@
 # youtubedl-android deserializa la información de vídeo con Jackson
 -keep class com.yausername.** { *; }
 -dontwarn com.yausername.**
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.fasterxml.jackson.**
+
+# youtubedl-android descomprime Python y yt-dlp con commons-compress, que registra sus clases por reflexión
+# (sin esto, el primer arranque falla con "class X is not a concrete class")
+-keep class org.apache.commons.compress.** { *; }
+-dontwarn org.apache.commons.compress.**
+-keep class org.apache.commons.io.** { *; }
+-dontwarn org.apache.commons.io.**
 
 # jaudiotagger referencia clases de AWT/ImageIO que no existen en Android
 -keep class org.jaudiotagger.** { *; }
