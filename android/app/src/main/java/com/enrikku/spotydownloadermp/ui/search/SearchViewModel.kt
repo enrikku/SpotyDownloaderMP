@@ -2,6 +2,7 @@ package com.enrikku.spotydownloadermp.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.enrikku.spotydownloadermp.data.queue.DownloadController
 import com.enrikku.spotydownloadermp.data.settings.SettingsRepository
 import com.enrikku.spotydownloadermp.data.share.IncomingLinks
 import com.enrikku.spotydownloadermp.data.spotify.SpotifyRepository
@@ -10,6 +11,8 @@ import com.enrikku.spotydownloadermp.domain.DownloadRequest
 import com.enrikku.spotydownloadermp.domain.SpotifyLinks
 import com.enrikku.spotydownloadermp.domain.model.AudioFormat
 import com.enrikku.spotydownloadermp.domain.model.SearchMode
+import com.enrikku.spotydownloadermp.ui.navigation.TabRequests
+import com.enrikku.spotydownloadermp.ui.navigation.TopLevelDestination
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -26,6 +29,8 @@ class SearchViewModel @Inject constructor(
     private val spotify: SpotifyRepository,
     private val settings: SettingsRepository,
     private val incomingLinks: IncomingLinks,
+    private val downloads: DownloadController,
+    private val tabRequests: TabRequests,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SearchUiState())
@@ -35,7 +40,9 @@ class SearchViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            settings.settings.collect { s -> _state.update { it.copy(format = s.audioFormat) } }
+            settings.settings.collect { s ->
+                _state.update { it.copy(format = s.audioFormat, usesCustomFolder = s.outputTreeUri != null) }
+            }
         }
         // Enlace compartido desde Spotify u otra app: se busca directamente
         viewModelScope.launch {
@@ -137,6 +144,20 @@ class SearchViewModel @Inject constructor(
             is SearchResults.Tracks -> DownloadRequest.Tracks(indices.map { results.items[it] })
             is SearchResults.Playlists -> DownloadRequest.Playlists(indices.map { results.items[it] })
         }
+    }
+
+    /** Pone lo seleccionado en la cola y lleva a Descargas. */
+    fun download() {
+        val request = selectionRequest() ?: return
+        val format = _state.value.format
+        viewModelScope.launch {
+            downloads.enqueue(request, format)
+            tabRequests.request(TopLevelDestination.Downloads)
+        }
+    }
+
+    fun onStoragePermissionDenied() = _state.update {
+        it.copy(message = "Sin permiso de almacenamiento no se pueden guardar canciones. Elige otra carpeta en Ajustes o concede el permiso.")
     }
 
     fun onMessageShown() = _state.update { it.copy(message = null) }

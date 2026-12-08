@@ -53,6 +53,8 @@ data class SearchUiState(
     val query: String = "",
     val content: SearchContent = SearchContent.Idle,
     val format: AudioFormat = AudioFormat.Default,
+    /** Se guarda en una carpeta elegida con SAF: no hacen falta permisos de almacenamiento. */
+    val usesCustomFolder: Boolean = false,
     /** Aviso breve (descarga añadida, etc.); la pantalla lo muestra una vez y llama a onMessageShown. */
     val message: String? = null,
 ) {

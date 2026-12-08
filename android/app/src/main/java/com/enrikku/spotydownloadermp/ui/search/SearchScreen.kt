@@ -1,5 +1,7 @@
 package com.enrikku.spotydownloadermp.ui.search
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -65,10 +68,21 @@ import com.enrikku.spotydownloadermp.ui.theme.SpotyTheme
 @Composable
 fun SearchScreen(
     onOpenSettings: () -> Unit,
-    onDownload: () -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Los permisos se piden al lanzar la primera descarga; si se deniegan se descarga igual
+    // (salvo en Android 8 y 9 sin carpeta propia, donde no habría dónde guardar)
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        if (DownloadPermissions.legacyWrite?.let { results[it] } == false) viewModel.onStoragePermissionDenied() else viewModel.download()
+    }
+    val onDownload = {
+        val missing = DownloadPermissions.missing(context, state.usesCustomFolder)
+        if (missing.isEmpty()) viewModel.download() else permissionLauncher.launch(missing.toTypedArray())
+    }
+
     SearchContent(
         state = state,
         onQueryChange = viewModel::onQueryChange,

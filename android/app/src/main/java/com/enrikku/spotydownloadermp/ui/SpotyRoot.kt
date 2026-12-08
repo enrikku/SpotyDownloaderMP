@@ -21,25 +21,28 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.enrikku.spotydownloadermp.data.share.IncomingLinks
 import com.enrikku.spotydownloadermp.ui.downloads.DownloadsScreen
 import com.enrikku.spotydownloadermp.ui.navigation.DownloadsRoute
 import com.enrikku.spotydownloadermp.ui.navigation.SearchRoute
 import com.enrikku.spotydownloadermp.ui.navigation.SettingsRoute
+import com.enrikku.spotydownloadermp.ui.navigation.TabRequests
 import com.enrikku.spotydownloadermp.ui.navigation.TopLevelDestination
 import com.enrikku.spotydownloadermp.ui.search.SearchScreen
 import com.enrikku.spotydownloadermp.ui.settings.SettingsScreen
 
 @Composable
-fun SpotyRoot(incomingLinks: IncomingLinks) {
+fun SpotyRoot(tabRequests: TabRequests) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
-    // Un enlace compartido siempre se abre en Buscar
-    val sharedText by incomingLinks.text.collectAsStateWithLifecycle()
-    LaunchedEffect(sharedText) {
-        if (sharedText != null) navController.navigateToTab(TopLevelDestination.Search)
+    // Cambios de pestaña pedidos desde fuera: compartir, notificaciones, "Descargar"
+    val requestedTab by tabRequests.requested.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedTab) {
+        requestedTab?.let {
+            navController.navigateToTab(it)
+            tabRequests.consume()
+        }
     }
 
     Scaffold(
@@ -72,7 +75,6 @@ fun SpotyRoot(incomingLinks: IncomingLinks) {
             composable<SearchRoute> {
                 SearchScreen(
                     onOpenSettings = { navController.navigateToTab(TopLevelDestination.Settings) },
-                    onDownload = {},
                 )
             }
             composable<DownloadsRoute> { DownloadsScreen() }
