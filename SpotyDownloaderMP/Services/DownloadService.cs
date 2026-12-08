@@ -138,54 +138,53 @@ public partial class DownloadService
         var artistDir = Path.Combine(baseOutputDir, Sanitize(primaryArtist));
         var songDir = Path.Combine(artistDir, Sanitize(song.AlbumName));
         var logPath = Path.Combine(artistDir, "download.log");
+        var safeName = Sanitize(song.Title);
+        var outputPath = Path.Combine(songDir, $"{safeName}.{audioFormat}");
+
+        // Si ya está descargada se salta por completo: ni búsqueda en YouTube, ni descarga, ni re-etiquetado
+        if (System.IO.File.Exists(outputPath))
+        {
+            WriteLog(logPath, song, error: null, skipped: true);
+            return DownloadOutcome.AlreadyExisted;
+        }
 
         Directory.CreateDirectory(songDir);
 
         try
         {
-            var safeName = Sanitize(song.Title);
-            var outputPath = Path.Combine(songDir, $"{safeName}.{audioFormat}");
-            var outcome = DownloadOutcome.AlreadyExisted;
+            progress?.Report(new DownloadProgress("Buscando", 2));
+            var videoId = await FindBestVideoAsync(song, ct).ConfigureAwait(false);
 
-            // Si ya está descargada no hace falta buscarla otra vez en YouTube
-            if (!System.IO.File.Exists(outputPath))
+            // '%' es especial en las plantillas de yt-dlp: se duplica para que sea literal
+            var outputTemplate = Path.Combine(songDir, safeName).Replace("%", "%%") + ".%(ext)s";
+
+            progress?.Report(new DownloadProgress("Descargando", 5));
+            var (exitCode, _, stderr) = await RunYtDlpAsync(
+            [
+                $"https://www.youtube.com/watch?v={videoId}",
+                "-x",
+                "--audio-format", audioFormat,
+                "--audio-quality", "0",
+                "--no-playlist",
+                "--no-overwrites",
+                "--newline",
+                "-o", outputTemplate
+            ], ct, line =>
             {
-                progress?.Report(new DownloadProgress("Buscando", 2));
-                var videoId = await FindBestVideoAsync(song, ct).ConfigureAwait(false);
+                if (progress is null) return;
 
-                // '%' es especial en las plantillas de yt-dlp: se duplica para que sea literal
-                var outputTemplate = Path.Combine(songDir, safeName).Replace("%", "%%") + ".%(ext)s";
+                if (ParseDownloadPercent(line) is { } percent)
+                    progress.Report(new DownloadProgress("Descargando", 5 + percent * 0.85));
+                else if (line.StartsWith("[ExtractAudio]", StringComparison.Ordinal))
+                    progress.Report(new DownloadProgress("Convirtiendo", 92));
+            }).ConfigureAwait(false);
 
-                progress?.Report(new DownloadProgress("Descargando", 5));
-                var (exitCode, _, stderr) = await RunYtDlpAsync(
-                [
-                    $"https://www.youtube.com/watch?v={videoId}",
-                    "-x",
-                    "--audio-format", audioFormat,
-                    "--audio-quality", "0",
-                    "--no-playlist",
-                    "--no-overwrites",
-                    "--newline",
-                    "-o", outputTemplate
-                ], ct, line =>
-                {
-                    if (progress is null) return;
-
-                    if (ParseDownloadPercent(line) is { } percent)
-                        progress.Report(new DownloadProgress("Descargando", 5 + percent * 0.85));
-                    else if (line.StartsWith("[ExtractAudio]", StringComparison.Ordinal))
-                        progress.Report(new DownloadProgress("Convirtiendo", 92));
-                }).ConfigureAwait(false);
-
-                if (exitCode != 0)
-                {
-                    throw new InvalidOperationException(
-                        string.IsNullOrEmpty(stderr)
-                            ? $"yt-dlp terminó con código {exitCode}."
-                            : $"yt-dlp (código {exitCode}): {stderr}");
-                }
-
-                outcome = DownloadOutcome.Downloaded;
+            if (exitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    string.IsNullOrEmpty(stderr)
+                        ? $"yt-dlp terminó con código {exitCode}."
+                        : $"yt-dlp (código {exitCode}): {stderr}");
             }
 
             if (System.IO.File.Exists(outputPath))
@@ -203,7 +202,7 @@ public partial class DownloadService
             }
 
             WriteLog(logPath, song, error: null);
-            return outcome;
+            return DownloadOutcome.Downloaded;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -369,12 +368,16 @@ public partial class DownloadService
         return (process.ExitCode, stdout.ToString().Trim(), (await stderrTask.ConfigureAwait(false)).Trim());
     }
 
-    private static void WriteLog(string logPath, SongResult song, string? error)
+    private static void WriteLog(string logPath, SongResult song, string? error, bool skipped = false)
     {
         var timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
         var sb = new StringBuilder();
 
-        if (error is null)
+        if (skipped)
+        {
+            sb.AppendLine($"[{timestamp}] SKIP  | {song.Title} | {song.AlbumName} | pista {song.TrackNumber} (ya existía)");
+        }
+        else if (error is null)
         {
             sb.AppendLine($"[{timestamp}] OK    | {song.Title} | {song.AlbumName} | pista {song.TrackNumber}");
         }
