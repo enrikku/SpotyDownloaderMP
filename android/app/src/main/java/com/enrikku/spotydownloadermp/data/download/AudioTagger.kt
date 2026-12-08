@@ -1,5 +1,6 @@
 package com.enrikku.spotydownloadermp.data.download
 
+import android.graphics.BitmapFactory
 import com.enrikku.spotydownloadermp.domain.model.AudioFormat
 import com.enrikku.spotydownloadermp.domain.model.Track
 import okhttp3.OkHttpClient
@@ -7,6 +8,7 @@ import okhttp3.Request
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.TagOptionSingleton
+import org.jaudiotagger.tag.flac.FlacTag
 import org.jaudiotagger.tag.images.ArtworkFactory
 import java.io.File
 import java.io.IOException
@@ -34,6 +36,11 @@ class JAudioTagger @Inject constructor() : AudioTagger {
 
     override fun handles(format: AudioFormat) = format != AudioFormat.OPUS
 
+    private companion object {
+        /** Tipo de imagen ID3/FLAC: portada frontal. */
+        const val FRONT_COVER = 3
+    }
+
     override fun tag(file: File, track: Track, cover: ByteArray?) {
         val audio = AudioFileIO.read(file)
         val tag = audio.tagOrCreateAndSetDefault
@@ -56,13 +63,23 @@ class JAudioTagger @Inject constructor() : AudioTagger {
 
         if (cover != null) {
             runCatching {
-                val artwork = ArtworkFactory.getNew().apply {
-                    binaryData = cover
-                    mimeType = "image/jpeg"
-                    pictureType = 3 // portada frontal
-                }
                 tag.deleteArtworkField()
-                tag.setField(artwork)
+                if (tag is FlacTag) {
+                    // En FLAC jaudiotagger necesita las dimensiones y en Android no sabe sacarlas (setImageFromData falla)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(cover, 0, cover.size, bounds)
+                    tag.setField(
+                        tag.createArtworkField(cover, FRONT_COVER, bounds.outMimeType ?: "image/jpeg", "", bounds.outWidth, bounds.outHeight, 24, 0),
+                    )
+                } else {
+                    tag.setField(
+                        ArtworkFactory.getNew().apply {
+                            binaryData = cover
+                            mimeType = "image/jpeg"
+                            pictureType = FRONT_COVER
+                        },
+                    )
+                }
             }
         }
 

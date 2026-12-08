@@ -42,7 +42,7 @@ object VideoSelection {
     private const val RANK_PENALTY = 0.5             // a igualdad, se respeta el orden de relevancia de YouTube
 
     private val CombiningMarks = Regex("\\p{Mn}+")
-    private val DownloadPercentRegex = Regex("""^\[download]\s+(\d+(?:\.\d+)?)%""")
+    private val DownloadPercentRegex = Regex("""^\[download\]\s+(\d+(?:\.\d+)?)%""")
     private val wordRegexCache = HashMap<String, Regex>()
 
     /** Lo que se busca en YouTube: "Artista - Título audio". */
@@ -114,10 +114,13 @@ object VideoSelection {
     fun parseDownloadPercent(line: String): Double? =
         DownloadPercentRegex.find(line)?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(0.0, 100.0)
 
-    // Palabra completa: "live" no debe coincidir con "oliver". (?U) hace que \w incluya letras no ASCII, como en .NET.
+    // Palabra completa: "live" no debe coincidir con "oliver". La clase equivale a \w de .NET (letras no ASCII
+    // incluidas); no se usa (?U) porque el motor de Android (ICU) no lo admite.
+    private const val WORD_CHAR = """[\p{L}\p{Mn}\p{Nd}\p{Pc}]"""
+
     private fun containsWord(text: String, word: String): Boolean {
         val regex = synchronized(wordRegexCache) {
-            wordRegexCache.getOrPut(word) { Regex("(?U)(?<!\\w)${Regex.escape(word)}(?!\\w)") }
+            wordRegexCache.getOrPut(word) { Regex("(?<!$WORD_CHAR)${Regex.escape(word)}(?!$WORD_CHAR)") }
         }
         return regex.containsMatchIn(text)
     }
