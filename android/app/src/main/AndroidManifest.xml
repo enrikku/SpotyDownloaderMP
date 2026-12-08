@@ -40,7 +40,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- "Compartir" desde Spotify u otra app con un enlace de playlist -->
-            <intent-filter android:label="Descargar con SpotyDownloaderMP">
+            <intent-filter android:label="Descargar con Yaban">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

@@ -1,6 +1,6 @@
-# SpotyDownloaderMP para Android
+# Yaban (SpotyDownloaderMP para Android)
 
-Versión Android nativa (Kotlin + Jetpack Compose) de SpotyDownloaderMP. Hace lo mismo que la app de escritorio:
+Yaban es la versión Android nativa (Kotlin + Jetpack Compose) de SpotyDownloaderMP. Hace lo mismo que la app de escritorio:
 busca en Spotify (artistas, canciones o playlists) y descarga el audio desde YouTube con yt-dlp y ffmpeg, con
 título, álbum, artistas, artista del álbum, número de pista, año y carátula.
 
@@ -11,7 +11,7 @@ Formatos: **MP3, FLAC, WAV, M4A y OPUS**.
 
 ## Instalar el APK
 
-1. Descarga de [Releases](../../releases) el APK de tu arquitectura. Casi todos los móviles actuales son
+1. Descarga de [Releases](../../releases) el APK de tu arquitectura (`Yaban-android-<arquitectura>.apk`). Casi todos los móviles actuales son
    `arm64-v8a`; los muy antiguos, `armeabi-v7a`; los emuladores de PC, `x86_64`.
 2. Ábrelo en el móvil y permite la instalación de apps de origen desconocido cuando Android lo pida.
 
@@ -36,7 +36,7 @@ que genera Spotify (Daily Mix, Descubrimiento semanal, listas editoriales como *
 
 - **Buscar**: escribe un artista, una canción o el nombre de una playlist y elige el modo (Artista / Canción /
   Playlist). Si pegas el enlace de una playlist la app cambia sola a Playlist. También puedes usar **Compartir** desde
-  Spotify y elegir SpotyDownloaderMP.
+  Spotify y elegir Yaban.
 - Todos los resultados llegan seleccionados; toca una fila para quitarla o usa el botón de la barra superior para
   seleccionar todo o nada. Elige el formato junto al botón **Descargar (N)**.
 - **Descargas**: la cola con el estado de cada canción (*Buscando*, *Descargando*, *Convirtiendo*, *Completado*,
@@ -61,7 +61,7 @@ Solo se piden al iniciar la primera descarga, y la app funciona aunque los denie
 
 ### Dónde se guardan las canciones
 
-Por defecto, en `Música/SpotyDownloaderMP/Artista/Álbum/Canción.ext`, igual que en escritorio (la carpeta de artista
+Por defecto, en `Música/SpotyDownloaderMP/Artista/Álbum/Canción.ext`, igual que en escritorio y aunque la app se llame Yaban (la carpeta de artista
 es la del primer artista; en modo Playlist cada canción va a la carpeta de su álbum). En **Ajustes → Carpeta de
 descargas** puedes elegir cualquier otra carpeta, incluida una tarjeta SD.
 

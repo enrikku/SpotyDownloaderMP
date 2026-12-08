@@ -54,7 +54,7 @@ object AppModule {
         .addInterceptor { chain ->
             chain.proceed(
                 chain.request().newBuilder()
-                    .header("User-Agent", "SpotyDownloaderMP-Android/${BuildConfig.VERSION_NAME}")
+                    .header("User-Agent", "Yaban-Android/${BuildConfig.VERSION_NAME}")
                     .build(),
             )
         }

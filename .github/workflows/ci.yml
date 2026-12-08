@@ -113,7 +113,7 @@ jobs:
           mkdir -p dist
           for apk in app/build/outputs/apk/release/*.apk; do
             abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
-            cp "$apk" "dist/SpotyDownloaderMP-android-$abi.apk"
+            cp "$apk" "dist/Yaban-android-$abi.apk"
           done
 
       - uses: softprops/action-gh-release@v2
