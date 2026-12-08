@@ -109,16 +109,20 @@ class DownloadEngine(
     }
 
     private suspend fun findBestVideo(track: Track): String {
-        val result = ytDlp.run(YtDlpArgs.search(track))
-        if (result.exitCode != 0) {
-            throw DownloadFailure(
-                if (result.stderr.isEmpty()) "La búsqueda en YouTube terminó con código ${result.exitCode}."
-                else "Búsqueda en YouTube (código ${result.exitCode}): ${result.stderr}",
-            )
+        val queries = VideoSelection.searchQueries(track)
+        for (query in queries) {
+            val result = ytDlp.run(YtDlpArgs.search(track, query))
+            if (result.exitCode != 0) {
+                val errors = withoutWarnings(result.stderr)
+                throw DownloadFailure(
+                    if (errors.isEmpty()) "La búsqueda en YouTube terminó con código ${result.exitCode}."
+                    else "Búsqueda en YouTube (código ${result.exitCode}): $errors",
+                )
+            }
+            val candidates = VideoSelection.parseCandidates(result.stdout)
+            if (candidates.isNotEmpty()) return VideoSelection.chooseBestCandidate(candidates, track).id
         }
-        val candidates = VideoSelection.parseCandidates(result.stdout)
-        if (candidates.isEmpty()) throw DownloadFailure("No se encontró en YouTube: ${VideoSelection.searchQuery(track)}")
-        return VideoSelection.chooseBestCandidate(candidates, track).id
+        throw DownloadFailure("No se encontró en YouTube: ${queries.first()}")
     }
 
     /** Un fallo al escribir el log no debe tumbar la descarga. */

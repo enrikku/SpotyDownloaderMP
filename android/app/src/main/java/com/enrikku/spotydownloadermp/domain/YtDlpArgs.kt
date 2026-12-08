@@ -6,8 +6,8 @@ import com.enrikku.spotydownloadermp.domain.model.Track
 /** Argumentos de yt-dlp: los mismos que usa DownloadService.cs en escritorio. */
 object YtDlpArgs {
 
-    fun search(track: Track): List<String> = listOf(
-        "ytsearch${VideoSelection.SEARCH_RESULTS}:${VideoSelection.searchQuery(track)}",
+    fun search(track: Track, query: String = VideoSelection.searchQuery(track)): List<String> = listOf(
+        "ytsearch${VideoSelection.SEARCH_RESULTS}:$query",
         "--flat-playlist",
         "--encoding", "utf-8",
         "--print", VideoSelection.PRINT_TEMPLATE,

@@ -36,12 +36,17 @@ class DownloadEngineTest {
     private class FakeYtDlp(
         val searchOutput: String = "abc\t199\tArtista - Topic\tCanción\nxyz\t320\tAlguien\tCanción (Live)",
         val downloadError: String? = null,
+        /** Búsquedas que YouTube devuelve vacías (se compara con el argumento ytsearch). */
+        val emptySearchesContaining: String? = null,
     ) : YtDlp {
         val calls = mutableListOf<List<String>>()
 
         override suspend fun run(args: List<String>, onLine: ((String) -> Unit)?): YtDlpResult {
             calls += args
-            if (args.first().startsWith("ytsearch")) return YtDlpResult(0, searchOutput, "")
+            if (args.first().startsWith("ytsearch")) {
+                val empty = emptySearchesContaining != null && args.first().contains(emptySearchesContaining)
+                return YtDlpResult(0, if (empty) "" else searchOutput, "")
+            }
             if (downloadError != null) return YtDlpResult(1, "", downloadError)
             onLine?.invoke("[download]  50.0% of 5.00MiB at 1.00MiB/s ETA 00:02")
             onLine?.invoke("[ExtractAudio] Destination: x")
@@ -109,6 +114,32 @@ class DownloadEngineTest {
     }
 
     @Test
+    fun emptySearchIsRetriedWithSimplerQueries() = runTest {
+        val ytDlp = FakeYtDlp(emptySearchesContaining = " audio")
+
+        val outcome = engine(ytDlp).download(track, AudioFormat.MP3, FileMusicStore(baseDir)) { _, _ -> }
+
+        assertEquals(DownloadOutcome.Downloaded, outcome)
+        assertEquals(listOf("ytsearch8:Artista - Canción audio", "ytsearch8:Artista Canción"), ytDlp.calls.take(2).map { it.first() })
+        assertEquals("https://www.youtube.com/watch?v=abc", ytDlp.calls[2][0])
+    }
+
+    @Test
+    fun notFoundAfterEverySearch() = runTest {
+        val ytDlp = FakeYtDlp(emptySearchesContaining = "ytsearch")
+        try {
+            engine(ytDlp).download(track, AudioFormat.MP3, FileMusicStore(baseDir)) { _, _ -> }
+            fail("Se esperaba DownloadFailure")
+        } catch (e: DownloadFailure) {
+            assertEquals("No se encontró en YouTube: Artista - Canción audio", e.message)
+            assertEquals(
+                listOf("ytsearch8:Artista - Canción audio", "ytsearch8:Artista Canción", "ytsearch8:Canción Artista", "ytsearch8:Canción"),
+                ytDlp.calls.map { it.first() },
+            )
+        }
+    }
+
+    @Test
     fun opusIsTaggedByFfmpegDuringConversion() = runTest {
         val tagger = FakeTagger()
         val ytDlp = FakeYtDlp()
@@ -131,15 +162,5 @@ class DownloadEngineTest {
         }
         assertTrue(logText().contains("ERROR | Canción | Álbum | pista 2\n              yt-dlp (código 1): ERROR"))
         assertFalse(File(baseDir, "Artista/Álbum/Canción.mp3").exists())
-    }
-
-    @Test
-    fun noYouTubeResultsFails() = runTest {
-        try {
-            engine(FakeYtDlp(searchOutput = "")).download(track, AudioFormat.MP3, FileMusicStore(baseDir)) { _, _ -> }
-            fail("Se esperaba DownloadFailure")
-        } catch (e: DownloadFailure) {
-            assertEquals("No se encontró en YouTube: Artista - Canción audio", e.message)
-        }
     }
 }

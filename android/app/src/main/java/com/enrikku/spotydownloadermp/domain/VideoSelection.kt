@@ -48,6 +48,17 @@ object VideoSelection {
     /** Lo que se busca en YouTube: "Artista - Título audio". */
     fun searchQuery(track: Track): String = "${track.primaryArtist} - ${track.title} audio"
 
+    /**
+     * Búsquedas en orden: la de escritorio y, si YouTube no devuelve nada (le pasa con algunas sin motivo aparente),
+     * variantes más simples. La puntuación sigue prefiriendo el canal del artista y la duración correcta.
+     */
+    fun searchQueries(track: Track): List<String> = listOf(
+        searchQuery(track),
+        "${track.primaryArtist} ${track.title}",
+        "${track.title} ${track.primaryArtist}",
+        track.title,
+    ).distinct()
+
     /** Lee la salida de `--print PRINT_TEMPLATE`; ignora las líneas mal formadas. */
     fun parseCandidates(stdout: String): List<VideoCandidate> =
         stdout.split('\n')
