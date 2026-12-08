@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las credenciales cifradas dependen de una clave del Keystore que no se restaura en otro dispositivo -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="database" path="." />
+</full-backup-content>

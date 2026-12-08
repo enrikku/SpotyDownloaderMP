@@ -3,3 +3,6 @@
 
 # Los scripts de shell siempre con LF, o bash falla en Linux/macOS
 *.sh text eol=lf
+
+# El wrapper de Gradle de la app Android también tiene que ir con LF
+android/gradlew text eol=lf
