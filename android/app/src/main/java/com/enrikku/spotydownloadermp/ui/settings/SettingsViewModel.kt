@@ -35,10 +35,7 @@ data class SettingsUiState(
     val isUpdatingYtDlp: Boolean = false,
     val appVersion: String = BuildConfig.VERSION_NAME,
     val message: String? = null,
-) {
-    /** Hay cambios sin guardar en las credenciales. */
-    val credentialsEdited: Boolean get() = clientId.isNotBlank() || clientSecret.isNotBlank()
-}
+)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(

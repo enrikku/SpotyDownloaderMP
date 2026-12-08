@@ -26,6 +26,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ import com.enrikku.spotydownloadermp.data.settings.AppSettings
 import com.enrikku.spotydownloadermp.domain.model.AudioFormat
 import com.enrikku.spotydownloadermp.ui.components.CredentialsForm
 import com.enrikku.spotydownloadermp.ui.theme.SpotyTheme
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
@@ -149,12 +151,22 @@ fun SettingsContent(
                     Text("Descargas simultáneas", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Text(state.parallelDownloads.toString(), style = MaterialTheme.typography.titleMedium)
                 }
+                val sliderState = remember {
+                    SliderState(
+                        state.parallelDownloads.toFloat(),
+                        AppSettings.MAX_PARALLEL_DOWNLOADS - AppSettings.MIN_PARALLEL_DOWNLOADS - 1,
+                        AppSettings.MIN_PARALLEL_DOWNLOADS.toFloat()..AppSettings.MAX_PARALLEL_DOWNLOADS.toFloat(),
+                    )
+                }
+                // Los ajustes se cargan después de crear el estado
+                LaunchedEffect(state.parallelDownloads) { sliderState.value = state.parallelDownloads.toFloat() }
                 Slider(
-                    value = state.parallelDownloads.toFloat(),
-                    onValueChange = { onParallelChange(it.toInt()) },
+                    state = sliderState,
+                    onValueChange = {
+                        sliderState.value = it
+                        onParallelChange(it.roundToInt())
+                    },
                     onValueChangeFinished = onParallelChangeFinished,
-                    valueRange = AppSettings.MIN_PARALLEL_DOWNLOADS.toFloat()..AppSettings.MAX_PARALLEL_DOWNLOADS.toFloat(),
-                    steps = AppSettings.MAX_PARALLEL_DOWNLOADS - AppSettings.MIN_PARALLEL_DOWNLOADS - 1,
                 )
                 Text(
                     "Más es más rápido, pero YouTube puede empezar a bloquear si te pasas.",

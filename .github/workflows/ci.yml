@@ -22,6 +22,32 @@ jobs:
       - name: Tests
         run: dotnet test SpotyDownloaderMP.Tests/SpotyDownloaderMP.Tests.csproj -c Release
 
+  # App Android: tests unitarios y APKs de debug (uno por arquitectura)
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # El SDK viene preinstalado en el runner; AGP descarga la plataforma que falte
+      - name: Tests y APK
+        run: ./gradlew test assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apks
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
   # Al subir un tag vX.Y.Z se compilan todos los paquetes y se publica el release en GitHub
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -45,3 +71,51 @@ jobs:
             dist/*.zip
             dist/*.tar.gz
           generate_release_notes: true
+
+  # Añade al mismo release los APKs de Android. Para que cada versión se instale encima de la anterior,
+  # define los secretos ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD;
+  # sin ellos se firman con una clave de debug distinta en cada ejecución.
+  android-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Clave de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: APKs de release
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease -PappVersionName="${GITHUB_REF_NAME#v}" -PappVersionCode="${GITHUB_RUN_NUMBER}"
+          mkdir -p dist
+          for apk in app/build/outputs/apk/release/*.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            cp "$apk" "dist/SpotyDownloaderMP-android-$abi.apk"
+          done
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: android/dist/*.apk

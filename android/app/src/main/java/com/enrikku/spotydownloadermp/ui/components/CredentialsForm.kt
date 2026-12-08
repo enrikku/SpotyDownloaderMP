@@ -10,10 +10,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,8 +30,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.enrikku.spotydownloadermp.R
@@ -69,13 +74,21 @@ fun CredentialsForm(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = clientSecret,
-            onValueChange = onClientSecretChange,
+        // Campo seguro: no se puede copiar y Android no lo guarda en el historial del teclado
+        val secretState = rememberTextFieldState(clientSecret)
+        val currentOnSecretChange by rememberUpdatedState(onClientSecretChange)
+        LaunchedEffect(secretState) {
+            snapshotFlow { secretState.text.toString() }.collect { currentOnSecretChange(it) }
+        }
+        // Cuando el ViewModel lo cambia (p. ej. lo vacía tras guardar)
+        LaunchedEffect(clientSecret) {
+            if (secretState.text.toString() != clientSecret) secretState.setTextAndPlaceCursorAtEnd(clientSecret)
+        }
+        OutlinedSecureTextField(
+            state = secretState,
             label = { Text("Client Secret") },
             placeholder = secretPlaceholder?.let { { Text(it) } },
-            singleLine = true,
-            visualTransformation = if (secretVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            textObfuscationMode = if (secretVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
             trailingIcon = {
                 IconButton(onClick = { secretVisible = !secretVisible }) {
